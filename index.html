@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SparkLink 星闪开发板 · 64×16 点阵仿真器</title>
+<style>
+  :root{
+    --bg:#070a0e;
+    --panel:#0f151e;
+    --panel-2:#0b1017;
+    --line:#1c2836;
+    --text:#e7eef7;
+    --muted:#7d8ea3;
+    --accent:#33e0c0;
+    --amber:#ffb020;
+    --danger:#ff6b6b;
+    --led:#ffa02a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    padding:22px 22px 34px;
+    background:
+      radial-gradient(1100px 560px at 50% -12%, #16232f 0%, #0b1117 55%, #06090c 100%);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1300px;margin:0 auto}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{
+    width:40px;height:40px;border-radius:11px;flex:none;
+    display:grid;place-items:center;
+    background:linear-gradient(150deg,#1d3d3a,#0d1a1e);
+    border:1px solid #2c5b55;
+    color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.06em;
+    box-shadow:0 0 22px -6px rgba(51,224,192,.55), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .brand h1{margin:0;font-size:17px;font-weight:650;letter-spacing:.01em}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .badges{display:flex;gap:8px;align-items:center}
+  .badge{
+    font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    letter-spacing:.1em;padding:8px 11px;border-radius:8px;
+    border:1px solid #22303f;background:#0d131c;color:#93a6ba;
+  }
+  .badge.state{color:var(--accent);border-color:#245a53;background:rgba(51,224,192,.07)}
+  .badge.state.busy{color:var(--amber);border-color:#5e451a;background:rgba(255,176,32,.08)}
+  .badge.state.run{color:#6ff0b6;border-color:#1f6b4a;background:rgba(111,240,182,.08)}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:1000px){ .layout{grid-template-columns:minmax(0,1fr)} }
+  .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+  /* ---------- PCB board ---------- */
+  .board{
+    position:relative;padding:16px;border-radius:18px;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #1a2a38 0%, #131d28 48%, #0d151d 100%);
+    border:1px solid #223142;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.07),
+      inset 0 -30px 60px -40px rgba(51,224,192,.22),
+      0 40px 70px -40px rgba(0,0,0,.95);
+    overflow:hidden;
+  }
+  .board::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
+    background-image:
+      repeating-linear-gradient(90deg, rgba(120,200,190,.05) 0 1px, transparent 1px 46px),
+      repeating-linear-gradient(0deg, rgba(120,200,190,.04) 0 1px, transparent 1px 46px);
+    mask-image:radial-gradient(120% 100% at 50% 40%, #000 30%, transparent 85%);
+  }
+  .screw{
+    position:absolute;width:11px;height:11px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #7b8b9c, #35424f 60%, #1a222b);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), 0 1px 1px rgba(255,255,255,.06);
+  }
+  .screw::after{content:"";position:absolute;left:2px;right:2px;top:5px;height:1px;background:rgba(0,0,0,.55);transform:rotate(-28deg)}
+  .screw.tl{left:9px;top:9px}.screw.tr{right:9px;top:9px}
+  .screw.bl{left:9px;bottom:9px}.screw.br{right:9px;bottom:9px}
+
+  .board-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 6px 10px 10px}
+  .silkscreen{
+    font:600 10px/1 ui-monospace,monospace;letter-spacing:.16em;color:#5f7d8c;
+    text-transform:uppercase;
+  }
+  .usb{
+    width:56px;height:16px;border-radius:4px;position:relative;flex:none;
+    background:linear-gradient(#4a5c6e,#2a3947);
+    border:1px solid #5b7085;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 2px 6px rgba(0,0,0,.6);
+  }
+  .usb::after{content:"";position:absolute;inset:3px 4px;border-radius:2px;background:#0a0f14;box-shadow:inset 0 0 3px #000}
+
+  .screen{
+    position:relative;border-radius:12px;padding:9px;
+    background:linear-gradient(180deg,#080c11,#05080c);
+    border:1px solid #26323f;
+    box-shadow:
+      inset 0 2px 14px rgba(0,0,0,.95),
+      inset 0 0 0 1px rgba(255,255,255,.03),
+      0 0 0 6px #10171f,
+      0 0 40px -10px rgba(255,160,42,.32);
+  }
+  canvas#matrix{display:block;width:100%;height:auto;aspect-ratio:64/16;border-radius:6px;background:#04070a}
+  .glass{
+    position:absolute;inset:9px;border-radius:6px;pointer-events:none;
+    background:linear-gradient(155deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.02) 26%, transparent 52%);
+    box-shadow:inset 0 0 26px rgba(0,0,0,.55);
+  }
+
+  .board-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding:14px 6px 2px 10px}
+  .leds{display:flex;gap:14px;align-items:center}
+  .led-item{display:flex;align-items:center;gap:6px;font:600 9px/1 ui-monospace,monospace;letter-spacing:.12em;color:#5f7d8c}
+  .dot{
+    width:8px;height:8px;border-radius:50%;flex:none;
+    background:#1e2731;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);
+    transition:background .18s, box-shadow .18s;
+  }
+  .dot.pwr{background:#3ee08a;box-shadow:0 0 9px rgba(62,224,138,.85), inset 0 0 2px #fff}
+  .dot.stat.on{background:#4fc3ff;box-shadow:0 0 10px rgba(79,195,255,.9), inset 0 0 2px #fff}
+  .dot.stat.busy{animation:blink .42s steps(2,end) infinite}
+  .dot.err.on{background:var(--danger);box-shadow:0 0 10px rgba(255,107,107,.9), inset 0 0 2px #fff}
+  @keyframes blink{0%,49%{background:#1e2731;box-shadow:none}50%,100%{background:#4fc3ff;box-shadow:0 0 10px rgba(79,195,255,.9)}}
+
+  .hw-row{display:flex;gap:10px}
+  .hw-btn{
+    position:relative;appearance:none;cursor:pointer;
+    min-width:86px;padding:9px 12px 10px;border-radius:9px;
+    font:600 11px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:.04em;
+    color:#c9d9e8;
+    background:linear-gradient(#2f3f50,#1a242f);
+    border:1px solid #41556a;
+    box-shadow:0 4px 0 #0a1016, 0 6px 12px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.16);
+    transition:transform .07s ease, box-shadow .07s ease, color .16s;
+  }
+  .hw-btn:hover{color:#fff}
+  .hw-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0a1016, inset 0 1px 0 rgba(255,255,255,.1)}
+  .hw-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:0 4px 0 #0a1016, inset 0 1px 0 rgba(255,255,255,.1)}
+  .hw-btn.boot{border-color:#7a5a1e;background:linear-gradient(#3a3220,#241d12);color:#ffcf80}
+  .hw-btn.boot::before{
+    content:"";position:absolute;right:9px;top:50%;transform:translateY(-50%);
+    width:5px;height:5px;border-radius:50%;background:var(--amber);opacity:.55;
+    box-shadow:0 0 7px rgba(255,176,32,.8);
+  }
+  .hw-btn.reset{border-color:#6b3a3a;color:#ffb3b3}
+
+  .board-foot{
+    margin-top:12px;padding:8px 10px;border-top:1px dashed rgba(95,125,140,.22);
+    display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    font:10px/1.4 ui-monospace,monospace;color:#4f6878;letter-spacing:.08em;
+  }
+
+  /* ---------- cards ---------- */
+  .card{
+    background:linear-gradient(180deg,#0f151e,#0b1017);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 20px 40px -30px rgba(0,0,0,.9);
+  }
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .card-head h2{
+    margin:0;font:600 11px/1 ui-monospace,monospace;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted);
+  }
+  .card-head .hint{font-size:11px;color:#5c6f82}
+  .tag{
+    font:600 10px/1 ui-monospace,monospace;letter-spacing:.08em;color:#5f7d8c;
+    background:#0a1017;border:1px solid #1b2734;border-radius:6px;padding:5px 7px;
+  }
+
+  textarea.code{
+    width:100%;height:188px;display:block;resize:vertical;
+    background:#070b10;border:1px solid #16202b;border-radius:10px;
+    color:#cfe3f5;padding:11px 12px;outline:none;
+    font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    tab-size:2;
+  }
+  textarea.code:focus{border-color:#2b7268;box-shadow:0 0 0 3px rgba(51,224,192,.09)}
+  .code-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:11px;color:#5c6f82}
+  .link-btn{
+    appearance:none;background:none;border:0;padding:0;cursor:pointer;
+    color:#6fa9b8;font-size:11px;text-decoration:underline;text-underline-offset:2px;
+  }
+  .link-btn:hover{color:var(--accent)}
+
+  .row{display:flex;align-items:center;gap:10px}
+  .row + .row{margin-top:12px}
+  .row .label{width:74px;flex:none;font-size:12px;color:#9fb0c2}
+  .row .val{
+    margin-left:auto;font:600 12px/1 ui-monospace,monospace;color:var(--accent);
+    min-width:42px;text-align:right;
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:99px;
+    background:linear-gradient(90deg,#2a7f74,#17414b);outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #b6fff2, #33e0c0 60%, #14705f);
+    box-shadow:0 0 10px rgba(51,224,192,.75);cursor:pointer;border:0;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;border:0;border-radius:50%;background:#33e0c0;cursor:pointer;
+  }
+
+  .switch{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;font-size:12px;color:#a9bacb;position:relative}
+  .switch input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .switch input:focus-visible + .track{box-shadow:0 0 0 3px rgba(51,224,192,.3)}
+  .switch .track{
+    width:38px;height:21px;border-radius:99px;position:relative;flex:none;
+    background:#161f2a;border:1px solid #26333f;transition:.18s;
+  }
+  .switch .track i{
+    position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+    background:#54677a;transition:.18s;
+  }
+  .switch input:checked + .track{background:rgba(51,224,192,.2);border-color:#2d8b7c}
+  .switch input:checked + .track i{left:19px;background:var(--accent);box-shadow:0 0 9px rgba(51,224,192,.85)}
+
+  .seg{display:flex;background:#080d13;border:1px solid #1b2734;border-radius:8px;padding:2px;gap:2px}
+  .seg button{
+    appearance:none;border:0;background:none;cursor:pointer;color:#7d8ea3;
+    font:600 11px/1 ui-monospace,monospace;padding:6px 10px;border-radius:6px;transition:.15s;
+  }
+  .seg button.active{background:rgba(51,224,192,.14);color:var(--accent)}
+
+  .quick{display:flex;gap:8px}
+  .quick input{
+    flex:1;min-width:0;background:#070b10;border:1px solid #16202b;border-radius:9px;
+    color:#d7e7f7;padding:9px 11px;outline:none;
+    font:13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .quick input:focus{border-color:#2b7268;box-shadow:0 0 0 3px rgba(51,224,192,.09)}
+  .btn{
+    appearance:none;cursor:pointer;border-radius:9px;padding:9px 14px;
+    font:600 12px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:.02em;
+    border:1px solid #2a7f74;color:#062622;
+    background:linear-gradient(#5cf0d2,#2fc9ab);
+    box-shadow:0 8px 18px -10px rgba(51,224,192,.9);
+    transition:filter .15s, transform .07s;
+    white-space:nowrap;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+
+  /* ---------- serial console ---------- */
+  .console-body{
+    height:178px;overflow:auto;padding:9px 11px;border-radius:10px;
+    background:#070b10;border:1px solid #16202b;
+    font:11.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    scrollbar-width:thin;scrollbar-color:#233140 transparent;
+  }
+  .console-body::-webkit-scrollbar{width:8px}
+  .console-body::-webkit-scrollbar-thumb{background:#1e2b38;border-radius:9px}
+  .log-line{display:flex;gap:8px;white-space:pre-wrap;word-break:break-word}
+  .log-line .ts{color:#33475a;flex:none}
+  .log-line .msg{color:#9fb0c2}
+  .log-line.cmd .msg{color:#79d9ff}
+  .log-line.ok .msg{color:#54e6ab}
+  .log-line.warn .msg{color:#ffc46b}
+  .log-line.err .msg{color:#ff8585}
+  .log-line.dim .msg{color:#7e93a8}
+  .console-input{
+    display:flex;align-items:center;gap:8px;margin-top:9px;padding:0 11px;
+    background:#070b10;border:1px solid #16202b;border-radius:10px;
+  }
+  .console-input .prompt{color:var(--accent);font:600 12px/1 ui-monospace,monospace}
+  .console-input input{
+    flex:1;min-width:0;background:none;border:0;outline:none;padding:10px 0;
+    color:#cfe3f5;font:12px/1 ui-monospace,monospace;
+  }
+  .console-input input::placeholder{color:#3f5468}
+
+  .footnote{margin-top:16px;text-align:center;font-size:11px;color:#3f5468}
+  .footnote code{color:#5f7d8c}
+
+  /* ---------- history ---------- */
+  .history{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:150px;overflow:auto}
+  .history::-webkit-scrollbar{width:8px}
+  .history::-webkit-scrollbar-thumb{background:#1e2b38;border-radius:9px}
+  .history li{
+    display:flex;align-items:center;gap:10px;padding:8px 10px;
+    background:#080d13;border:1px solid #16202b;border-radius:8px;
+    font:11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    cursor:pointer;transition:border-color .15s, background .15s;
+  }
+  .history li:hover{border-color:#2b7268;background:#0b131a}
+  .history .t{color:#42596d;flex:none}
+  .history .x{color:#cfe3f5;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.04em}
+  .history .n{color:#31c9ac;flex:none}
+  .history li.empty{justify-content:center;color:#3f5468;cursor:default;background:none;border-style:dashed;border-color:#1b2734}
+  .history li.empty:hover{border-color:#1b2734;background:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">SL</div>
+      <div>
+        <h1>SparkLink 星闪开发板 · 点阵仿真器</h1>
+        <p>64 × 16 LED 点阵 / 烧录仿真 / 串口控制台 · 纯前端单文件实现</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge state" id="badgeState">BOOTING</span>
+      <span class="badge">SL-DEVKIT V1</span>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- ================= LEFT: 硬件面板 ================= -->
+    <section class="stack">
+      <div class="board">
+        <span class="screw tl"></span><span class="screw tr"></span>
+        <span class="screw bl"></span><span class="screw br"></span>
+
+        <div class="board-top">
+          <div class="silkscreen">SPARKLINK · SL-DEVKIT V1</div>
+          <div class="usb" title="USB-C 供电 / 串口"></div>
+        </div>
+
+        <div class="screen">
+          <canvas id="matrix" width="1024" height="256"></canvas>
+          <div class="glass"></div>
+        </div>
+
+        <div class="board-bottom">
+          <div class="leds">
+            <div class="led-item"><i class="dot pwr" title="电源指示灯"></i>PWR</div>
+            <div class="led-item"><i class="dot stat" id="ledStat" title="状态指示灯"></i>STAT</div>
+            <div class="led-item"><i class="dot err" id="ledErr" title="错误指示灯"></i>ERR</div>
+          </div>
+          <div class="hw-row">
+            <button class="hw-btn boot" id="btnBurn">烧录 BOOT</button>
+            <button class="hw-btn reset" id="btnReset">复位 RESET</button>
+          </div>
+        </div>
+
+        <div class="board-foot">
+          <span>NEARLINK · 2.4 GHz · 12 Mbps</span>
+          <span>MATRIX 64×16 · 1024 DOTS</span>
+          <span>Ctrl + Enter = 烧录</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>显示设置</h2>
+          <span class="tag" id="charTag">9 字符 / 64 列</span>
+        </div>
+
+        <div class="row">
+          <span class="label">亮度</span>
+          <input type="range" id="bright" min="5" max="100" value="80">
+          <span class="val" id="brightVal">80%</span>
+        </div>
+
+        <div class="row">
+          <span class="label">滚动速度</span>
+          <input type="range" id="speed" min="10" max="220" value="70">
+          <span class="val" id="speedVal">70</span>
+        </div>
+
+        <div class="row" style="justify-content:space-between">
+          <label class="switch">
+            <input type="checkbox" id="scrollToggle">
+            <span class="track"><i></i></span>
+            <em style="font-style:normal">滚动字幕</em>
+          </label>
+          <div class="seg" id="shapeSeg">
+            <button data-shape="round" class="active">圆点</button>
+            <button data-shape="square">方块</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>烧录记录</h2>
+          <span class="hint">点击任意一条可重新烧录</span>
+        </div>
+        <ul class="history" id="history">
+          <li class="empty">暂无烧录记录</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= RIGHT: 代码 / 控制 / 串口 ================= -->
+    <aside class="stack">
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Sketch 源码</h2>
+          <span class="tag">demo_matrix.ino</span>
+        </div>
+        <textarea class="code" id="code" spellcheck="false">// SparkLink SL-DevKit V1 · LED 点阵示例
+// 修改下面 matrix.print("...") 引号里的文字，再点「烧录 BOOT」
+#include &lt;SparkLink.h&gt;
+
+Matrix matrix(64, 16);   // 64 列 × 16 行
+
+void setup() {
+  matrix.begin();
+  matrix.brightness(80);
+  matrix.print("hollowold");   // ← 改这里
+}
+
+void loop() {
+  matrix.show();
+  delay(100);
+}</textarea>
+        <div class="code-foot">
+          <span>支持 A–Z / 0–9 / 常见符号，小写自动转大写</span>
+          <button class="link-btn" id="restoreCode">恢复示例</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>快捷输入</h2>
+          <span class="hint">写入源码并立即烧录</span>
+        </div>
+        <div class="quick">
+          <input id="quickText" maxlength="24" placeholder="输入要显示的文字，如 HELLO 2025">
+          <button class="btn" id="btnQuick">写入并烧录</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>串口控制台 · 115200</h2>
+          <button class="link-btn" id="btnClearLog">清空</button>
+        </div>
+        <div class="console-body" id="log"></div>
+        <div class="console-input">
+          <span class="prompt">&gt;</span>
+          <input id="cmdInput" placeholder="输入命令，help 查看帮助" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <p class="footnote">核心点阵渲染逻辑为纯手写：5×7 字模 + 帧缓冲 + Canvas 逐点绘制 · 无任何真实星闪硬件通信</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 内置 5×7 点阵字模（A–Z / 0–9 / 符号）
+   * ======================================================= */
+  var FONT = {
+    ' ': ['00000','00000','00000','00000','00000','00000','00000'],
+    'A': ['01110','10001','10001','11111','10001','10001','10001'],
+    'B': ['11110','10001','10001','11110','10001','10001','11110'],
+    'C': ['01110','10001','10000','10000','10000','10001','01110'],
+    'D': ['11110','10001','10001','10001','10001','10001','11110'],
+    'E': ['11111','10000','10000','11110','10000','10000','11111'],
+    'F': ['11111','10000','10000','11110','10000','10000','10000'],
+    'G': ['01110','10001','10000','10111','10001','10001','01111'],
+    'H': ['10001','10001','10001','11111','10001','10001','10001'],
+    'I': ['11111','00100','00100','00100','00100','00100','11111'],
+    'J': ['00111','00010','00010','00010','00010','10010','01100'],
+    'K': ['10001','10010','10100','11000','10100','10010','10001'],
+    'L': ['10000','10000','10000','10000','10000','10000','11111'],
+    'M': ['10001','11011','10101','10101','10001','10001','10001'],
+    'N': ['10001','11001','10101','10011','10001','10001','10001'],
+    'O': ['01110','10001','10001','10001','10001','10001','01110'],
+    'P': ['11110','10001','10001','11110','10000','10000','10000'],
+    'Q': ['01110','10001','10001','10001','10101','10010','01101'],
+    'R': ['11110','10001','10001','11110','10100','10010','10001'],
+    'S': ['01111','10000','10000','01110','00001','00001','11110'],
+    'T': ['11111','00100','00100','00100','00100','00100','00100'],
+    'U': ['10001','10001','10001','10001','10001','10001','01110'],
+    'V': ['10001','10001','10001','10001','10001','01010','00100'],
+    'W': ['10001','10001','10001','10101','10101','11011','10001'],
+    'X': ['10001','10001','01010','00100','01010','10001','10001'],
+    'Y': ['10001','10001','01010','00100','00100','00100','00100'],
+    'Z': ['11111','00001','00010','00100','01000','10000','11111'],
+    '0': ['01110','10011','10101','10101','10101','11001','01110'],
+    '1': ['00100','01100','00100','00100','00100','00100','01110'],
+    '2': ['01110','10001','00001','00110','01000','10000','11111'],
+    '3': ['11111','00010','00100','00010','00001','10001','01110'],
+    '4': ['00010','00110','01010','10010','11111','00010','00010'],
+    '5': ['11111','10000','11110','00001','00001','10001','01110'],
+    '6': ['00110','01000','10000','11110','10001','10001','01110'],
+    '7': ['11111','00001','00010','00100','01000','01000','01000'],
+    '8': ['01110','10001','10001','01110','10001','10001','01110'],
+    '9': ['01110','10001','10001','01111','00001','00010','01100'],
+    '-': ['00000','00000','00000','11111','00000','00000','00000'],
+    '_': ['00000','00000','00000','00000','00000','00000','11111'],
+    '.': ['00000','00000','00000','00000','00000','01100','01100'],
+    ',': ['00000','00000','00000','00000','01100','01100','01000'],
+    ':': ['00000','01100','01100','00000','01100','01100','00000'],
+    '!': ['00100','00100','00100','00100','00100','00000','00100'],
+    '?': ['01110','10001','00001','00110','00100','00000','00100'],
+    '+': ['00000','00100','00100','11111','00100','00100','00000'],
+    '/': ['00001','00010','00010','00100','01000','01000','10000'],
+    '*': ['00000','10101','01110','11111','01110','10101','00000'],
+    '<': ['00010','00100','01000','10000','01000','00100','00010'],
+    '>': ['01000','00100','00010','00001','00010','00100','01000'],
+    '=': ['00000','00000','11111','00000','11111','00000','00000'],
+    '#': ['01010','01010','11111','01010','11111','01010','01010'],
+    '@': ['01110','10001','10111','10101','10111','10000','01110'],
+    "'": ['00100','00100','00000','00000','00000','00000','00000']
+  };
+  var FALLBACK = FONT['?'];
+
+  /* =========================================================
+   * 2. 常量 / 状态
+   * ======================================================= */
+  var COLS = 64, ROWS = 16;
+  var CW = 5, CH = 7, ADV = 6;          // 字模宽 5、高 7、字距 6
+
+  var canvas = document.getElementById('matrix');
+  var ctx = canvas.getContext('2d', { alpha: true });
+
+  var W = 0, H = 0, CELL = 8, OFFX = 0, OFFY = 0;
+  var fb = new Float32Array(COLS * ROWS);   // 帧缓冲：0~1 亮度
+
+  var state = {
+    mode: 'boot',        // boot | idle | burn | run
+    bootT: 0,
+    text: '',
+    offset: 0,
+    progress: 0,
+    burning: false,
+    brightness: 0.8,
+    scroll: false,
+    speed: 70,
+    shape: 'round',
+    timer: null
+  };
+
+  /* =========================================================
+   * 3. DOM 引用
+   * ======================================================= */
+  var $ = function (id) { return document.getElementById(id); };
+  var codeEl = $('code');
+  var logEl = $('log');
+  var cmdInput = $('cmdInput');
+  var quickText = $('quickText');
+  var badgeState = $('badgeState');
+  var ledStat = $('ledStat');
+  var ledErr = $('ledErr');
+  var btnBurn = $('btnBurn');
+  var btnReset = $('btnReset');
+  var btnQuick = $('btnQuick');
+  var brightEl = $('bright');
+  var brightVal = $('brightVal');
+  var speedEl = $('speed');
+  var speedVal = $('speedVal');
+  var scrollToggle = $('scrollToggle');
+  var charTag = $('charTag');
+
+  /* =========================================================
+   * 4. 字模取用 / 文字宽度
+   * ======================================================= */
+  function glyph(ch) {
+    var key = ch.toUpperCase();
+    return FONT[key] || FALLBACK;
+  }
+  function textWidth(text) {
+    return text.length ? text.length * ADV - (ADV - CW) : 0;
+  }
+  function unsupportedCount(text) {
+    var n = 0;
+    for (var i = 0; i < text.length; i++) {
+      if (!FONT[text.charAt(i).toUpperCase()]) n++;
+    }
+    return n;
+  }
+
+  /* =========================================================
+   * 5. 帧缓冲写入
+   * ======================================================= */
+  function clearFb() { fb.fill(0); }
+
+  function plot(x, y, v) {
+    x = x | 0; y = y | 0;
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+    var i = y * COLS + x;
+    if (v > fb[i]) fb[i] = v;
+  }
+
+  function drawText(str, x0, y0) {
+    for (var i = 0; i < str.length; i++) {
+      var g = glyph(str.charAt(i));
+      var cx = x0 + i * ADV;
+      for (var r = 0; r < CH; r++) {
+        var row = g[r];
+        for (var c = 0; c < CW; c++) {
+          if (row.charCodeAt(c) === 49) plot(cx + c, y0 + r, 1);
+        }
+      }
+    }
+  }
+
+  function drawFrameBox(p) {
+    var x0 = 3, x1 = 60, y0 = 4, y1 = 11;
+    for (var x = x0; x <= x1; x++) { plot(x, y0, 0.55); plot(x, y1, 0.55); }
+    for (var y = y0; y <= y1; y++) { plot(x0, y, 0.55); plot(x1, y, 0.55); }
+    var innerW = x1 - x0 - 4;
+    var fillW = Math.max(0, Math.round(innerW * Math.min(1, Math.max(0, p))));
+    for (var fx = 0; fx < fillW; fx++) {
+      for (var fy = y0 + 2; fy <= y1 - 2; fy++) plot(x0 + 2 + fx, fy, 1);
+    }
+  }
+
+  /* =========================================================
+   * 6. 每帧更新
+   * ======================================================= */
+  function update(dt) {
+    if (state.mode === 'boot') {
+      state.bootT += dt;
+      if (state.bootT > 1250) { state.mode = 'idle'; setBadge('idle'); }
+    }
+    if (state.mode === 'run' && state.text) {
+      var tw = textWidth(state.text);
+      if (state.scroll || tw > COLS) {
+        state.offset += state.speed * dt / 1000;
+        if (state.offset > COLS + tw + 20) state.offset = 0;
+      }
+    }
+  }
+
+  function compose() {
+    clearFb();
+
+    if (state.mode === 'boot') {
+      var t = state.bootT;
+      if (t < 240) {
+        fb.fill(1);                                    // 全屏自检：全部点亮
+      } else if (t < 1000) {
+        var p = (t - 240) / 760;                       // 扫描光带自左向右
+        var head = p * (COLS + 10) - 2;
+        for (var y = 0; y < ROWS; y++) {
+          for (var x = 0; x < COLS; x++) {
+            if (x <= head && x > head - 9) fb[y * COLS + x] = 1;
+          }
+        }
+      }
+      return;
+    }
+
+    if (state.mode === 'burn') {
+      drawFrameBox(state.progress);
+      return;
+    }
+
+    if (state.mode === 'run' && state.text) {
+      var tw = textWidth(state.text);
+      var sx;
+      if (state.scroll || tw > COLS) {
+        sx = Math.round(COLS - state.offset);
+      } else {
+        sx = Math.round((COLS - tw) / 2);
+      }
+      var sy = Math.round((ROWS - CH) / 2);
+      drawText(state.text, sx, sy);
+    }
+  }
+
+  /* =========================================================
+   * 7. 渲染（Canvas 逐点绘制 + 辉光叠加）
+   * ======================================================= */
+  function fit() {
+    var rect = canvas.getBoundingClientRect();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = Math.max(1, Math.round(rect.width));
+    var h = Math.max(1, Math.round(rect.height));
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = w; H = h;
+    CELL = Math.min(w / COLS, h / ROWS);
+    OFFX = (w - CELL * COLS) / 2;
+    OFFY = (h - CELL * ROWS) / 2;
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    var r = CELL * 0.34;
+    var rOff = CELL * 0.27;
+    var b = state.brightness;
+    var i, x, y, cx, cy, v;
+
+    // --- 熄灭态底点（更像真实点阵） ---
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#10161d';
+    for (y = 0; y < ROWS; y++) {
+      for (x = 0; x < COLS; x++) {
+        if (fb[y * COLS + x] > 0.02) continue;
+        cx = OFFX + x * CELL + CELL / 2;
+        cy = OFFY + y * CELL + CELL / 2;
+        if (state.shape === 'square') {
+          ctx.fillRect(cx - rOff, cy - rOff, rOff * 2, rOff * 2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, rOff, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // --- 点亮态：先铺辉光，再叠灯芯，混合模式相加 ---
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (y = 0; y < ROWS; y++) {
+      for (x = 0; x < COLS; x++) {
+        v = fb[y * COLS + x];
+        if (v <= 0.02) continue;
+        cx = OFFX + x * CELL + CELL / 2;
+        cy = OFFY + y * CELL + CELL / 2;
+
+        var inten = Math.min(1, v * b);
+        var gr = r * 2.35;
+
+        // 外圈辉光
+        ctx.beginPath();
+        ctx.arc(cx, cy, gr, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,132,26,' + (0.05 + 0.13 * inten).toFixed(3) + ')';
+        ctx.fill();
+
+        // 灯芯：低亮偏红，高亮偏白热
+        var light = 26 + 56 * inten;             // 26% ~ 82%
+        var core = 'hsl(30,100%,' + light.toFixed(1) + '%)';
+        if (state.shape === 'square') {
+          ctx.fillStyle = core;
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = core;
+          ctx.fill();
+        }
+      }
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  var last = 0;
+  function loop(now) {
+    if (!last) last = now;
+    var dt = Math.min(60, now - last);
+    last = now;
+    update(dt);
+    compose();
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================
+   * 8. 串口控制台
+   * ======================================================= */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function log(msg, cls) {
+    var d = new Date();
+    var ts = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) +
+             '.' + String(d.getMilliseconds()).padStart(3, '0');
+    var line = document.createElement('div');
+    line.className = 'log-line ' + (cls || 'info');
+    line.innerHTML = '<span class="ts">' + ts + '</span><span class="msg">' + esc(msg) + '</span>';
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+    while (logEl.childElementCount > 260) logEl.removeChild(logEl.firstChild);
+  }
+
+  function setBadge(mode) {
+    var map = { boot: ['BOOTING', ''], idle: ['IDLE', ''], burn: ['BURNING', 'busy'], run: ['RUNNING', 'run'] };
+    var m = map[mode] || map.idle;
+    badgeState.textContent = m[0];
+    badgeState.className = 'badge state ' + m[1];
+  }
+
+  function setStatLed(mode) {
+    ledStat.className = 'dot stat';
+    if (mode === 'burn') ledStat.classList.add('busy');
+    else if (mode === 'run') ledStat.classList.add('on');
+  }
+
+  function flashErr() {
+    ledErr.classList.add('on');
+    setTimeout(function () { ledErr.classList.remove('on'); }, 900);
+  }
+
+  /* =========================================================
+   * 9. 时序工具
+   * ======================================================= */
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function animateProgress(from, to, duration) {
+    return new Promise(function (resolve) {
+      var t0 = performance.now();
+      (function step(now) {
+        var p = Math.min(1, (now - t0) / duration);
+        var eased = 1 - Math.pow(1 - p, 2.2);
+        state.progress = from + (to - from) * eased;
+        if (p < 1) requestAnimationFrame(step);
+        else { state.progress = to; resolve(); }
+      })(performance.now());
+    });
+  }
+
+  /* =========================================================
+   * 10. 烧录流程
+   * ======================================================= */
+  // 去掉 // 行注释与 /* */ 块注释，避免注释里的示例代码被误匹配
+  function stripComments(src) {
+    return src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  }
+
+  function extractText(src) {
+    var s = stripComments(src);
+    var m = s.match(/matrix\s*\.\s*print\s*\(\s*"([^"]*)"/);
+    if (!m) m = s.match(/matrix\s*\.\s*print\s*\(\s*'([^']*)'/);
+    if (!m) m = s.match(/matrix\s*\.\s*(?:text|show)\s*\(\s*"([^"]*)"/);
+    if (!m) m = s.match(/"([^"]*)"/);
+    return m ? m[1] : null;
+  }
+
+  // 把源码里真正那行 matrix.print("...") 的字符串换掉（跳过注释行）
+  function replacePrintString(src, val) {
+    val = val.replace(/["'\\]/g, '');
+    var lines = src.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var bare = lines[i].replace(/\/\/.*$/, '');
+      if (/matrix\s*\.\s*print\s*\(\s*["']/.test(bare)) {
+        lines[i] = lines[i].replace(
+          /(matrix\s*\.\s*print\s*\(\s*)["'][^"']*["']/,
+          '$1"' + val + '"'
+        );
+        return lines.join('\n');
+      }
+    }
+    return src;
+  }
+
+  function setBusy(on) {
+    state.burning = on;
+    btnBurn.disabled = on;
+    btnQuick.disabled = on;
+    btnReset.disabled = on;
+  }
+
+  async function burn() {
+    if (state.burning) { log('总线忙：正在烧录中', 'warn'); return; }
+
+    var raw = extractText(codeEl.value);
+    if (raw === null) {
+      log('✖ 编译失败：源码中未找到 matrix.print("...") 字符串', 'err');
+      flashErr();
+      return;
+    }
+
+    var text = raw.replace(/[\r\n\t]/g, ' ');
+    if (!text.trim()) {
+      log('✖ 编译失败：要显示的字符串为空', 'err');
+      flashErr();
+      return;
+    }
+
+    var bad = unsupportedCount(text);
+    if (bad) log('⚠ 字库不含 ' + bad + ' 个字符，已用 "?" 代替（仅支持字母/数字/常用符号）', 'warn');
+
+    setBusy(true);
+    state.mode = 'burn';
+    state.progress = 0;
+    state.offset = 0;
+    setBadge('burn');
+    setStatLed('burn');
+
+    log('$ sparklink build --board SL-DevKit-V1 --target nearlink', 'cmd');
+    await sleep(120);
+    log('[1/4] 解析 sketch ... 1 文件 / 512 B', 'dim');
+    await sleep(160);
+    log('[2/4] 编译中 slabc 0.9.3 (RISC-V / NearLink SLB)', 'dim');
+    await animateProgress(0, 0.62, 900);
+    log('[3/4] 链接固件 ... text 12,384 B  data 1,208 B', 'dim');
+    await animateProgress(0.62, 0.78, 260);
+    log('[4/4] 通过 NearLink 无线烧录 @ 2.4GHz ...', 'dim');
+    await animateProgress(0.78, 1, 780);
+
+    state.mode = 'run';
+    state.text = text;
+    state.offset = 0;
+    setBusy(false);
+    setBadge('run');
+    setStatLed('run');
+
+    log('✔ 烧录完成，用时 1.83 s，校验通过', 'ok');
+    log('▶ matrix.print("' + text + '")  →  点阵已点亮 ' + textWidth(text) + ' 列', 'ok');
+    addHistory(text);
+    syncTag();
+    syncQuick();
+  }
+
+  /* =========================================================
+   * 11. 复位 / 上电自检
+   * ======================================================= */
+  async function bootSequence() {
+    state.mode = 'boot';
+    state.bootT = 0;
+    state.text = '';
+    state.offset = 0;
+    state.progress = 0;
+    setBadge('boot');
+    setStatLed('idle');
+
+    log('⟲ RESET 硬件复位', 'warn');
+    await sleep(60);
+    log('SPARKLINK SL-DevKit V1  bootloader v1.0.2', 'dim');
+    await sleep(220);
+    log('self-test: LED matrix 64×16 ... OK', 'dim');
+    await sleep(520);
+    log('self-test: NearLink RF ... OK', 'dim');
+    await sleep(420);
+    state.mode = 'idle';
+    setBadge('idle');
+    log('READY  屏幕已清空，等待烧录 ...', 'ok');
+    syncTag();
+  }
+
+  function reset() {
+    if (state.burning) { log('烧录中，复位按键被忽略', 'warn'); return; }
+    bootSequence();
+  }
+
+  /* =========================================================
+   * 12. 串口命令
+   * ======================================================= */
+  function runCommand(raw) {
+    var line = raw.trim();
+    if (!line) return;
+    log('> ' + line, 'cmd');
+
+    var parts = line.split(/\s+/);
+    var cmd = parts[0].toLowerCase();
+    var arg = line.slice(parts[0].length).trim();
+
+    switch (cmd) {
+      case 'help':
+        log('可用命令：', 'dim');
+        log('  print <文字>   直接显示（跳过烧录）', 'dim');
+        log('  burn           执行一次完整烧录', 'dim');
+        log('  reset          硬件复位并清屏', 'dim');
+        log('  clear          清空屏幕', 'dim');
+        log('  bright <0-100> 设置亮度', 'dim');
+        log('  scroll on|off  滚动字幕开关', 'dim');
+        log('  speed <10-220> 滚动速度', 'dim');
+        log('  status         打印板卡状态', 'dim');
+        break;
+
+      case 'print':
+      case 'show':
+        if (!arg) { log('用法：print HELLO', 'warn'); break; }
+        state.text = arg;
+        state.mode = 'run';
+        state.offset = 0;
+        setBadge('run'); setStatLed('run');
+        log('✔ 屏幕输出 "' + arg + '"（' + textWidth(arg) + ' 列）', 'ok');
+        syncTag();
+        setQuickText(arg);
+        break;
+
+      case 'burn':
+        burn();
+        break;
+
+      case 'reset':
+        reset();
+        break;
+
+      case 'clear':
+        state.text = '';
+        state.mode = 'idle';
+        setBadge('idle'); setStatLed('idle');
+        log('✔ 屏幕已清空', 'ok');
+        syncTag();
+        break;
+
+      case 'bright': {
+        var v = parseInt(arg, 10);
+        if (isNaN(v)) { log('用法：bright 60', 'warn'); break; }
+        v = Math.max(5, Math.min(100, v));
+        brightEl.value = v;
+        brightEl.dispatchEvent(new Event('input'));
+        log('✔ 亮度 = ' + v + '%', 'ok');
+        break;
+      }
+
+      case 'scroll':
+        var on = /^(on|1|true)$/i.test(arg);
+        scrollToggle.checked = on;
+        scrollToggle.dispatchEvent(new Event('change'));
+        log('✔ 滚动字幕 ' + (on ? 'ON' : 'OFF'), 'ok');
+        break;
+
+      case 'speed': {
+        var s = parseInt(arg, 10);
+        if (isNaN(s)) { log('用法：speed 120', 'warn'); break; }
+        s = Math.max(10, Math.min(220, s));
+        speedEl.value = s;
+        speedEl.dispatchEvent(new Event('input'));
+        log('✔ 滚动速度 = ' + s, 'ok');
+        break;
+      }
+
+      case 'status':
+        log('board   : SL-DevKit V1 (NearLink SLB)', 'dim');
+        log('matrix  : 64 × 16 / 1024 dots', 'dim');
+        log('mode    : ' + state.mode.toUpperCase(), 'dim');
+        log('text    : "' + (state.text || '') + '"', 'dim');
+        log('bright  : ' + Math.round(state.brightness * 100) + '%', 'dim');
+        log('scroll  : ' + (state.scroll ? 'ON' : 'OFF') + ' / speed ' + state.speed, 'dim');
+        break;
+
+      default:
+        log('未知命令 "' + cmd + '"，输入 help 查看帮助', 'warn');
+    }
+  }
+
+  /* =========================================================
+   * 13. UI 同步
+   * ======================================================= */
+  function syncTag() {
+    var t = state.text || '';
+    var tw = textWidth(t);
+    var mode = { boot: '自检中', idle: '空闲', burn: '烧录中', run: '显示中' }[state.mode];
+    charTag.textContent = (t ? t.length + ' 字符 / ' + tw + ' 列' : '屏幕空闲') + ' · ' + mode;
+  }
+
+  function syncQuick() {
+    if (state.text) quickText.value = state.text;
+  }
+
+  function setQuickText(text) {
+    quickText.value = text;
+  }
+
+  function addHistory(text) {
+    var listEl = document.getElementById('history');
+    var empty = listEl.querySelector('.empty');
+    if (empty) empty.parentNode.removeChild(empty);
+    var d = new Date();
+    var ts = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    var li = document.createElement('li');
+    li.dataset.text = text;
+    li.innerHTML = '<span class="t">' + ts + '</span><span class="x"></span>' +
+                   '<span class="n">' + textWidth(text) + ' 列</span>';
+    li.querySelector('.x').textContent = text;
+    listEl.insertBefore(li, listEl.firstChild);
+    while (listEl.childElementCount > 8) listEl.removeChild(listEl.lastChild);
+  }
+
+  /* =========================================================
+   * 14. 事件绑定
+   * ======================================================= */
+  btnBurn.addEventListener('click', function () { burn(); });
+  btnReset.addEventListener('click', function () { reset(); });
+
+  btnQuick.addEventListener('click', function () {
+    var v = quickText.value.trim();
+    if (!v) { log('请先输入要显示的文字', 'warn'); return; }
+    var up = v.toUpperCase();
+    var next = replacePrintString(codeEl.value, up);
+    if (next === codeEl.value && !/matrix\s*\.\s*print/.test(stripComments(codeEl.value))) {
+      log('⚠ 源码中没有 matrix.print(...) 调用，已直接下发到屏幕', 'warn');
+      state.text = up; state.mode = 'run'; state.offset = 0;
+      setBadge('run'); setStatLed('run'); syncTag();
+      return;
+    }
+    codeEl.value = next;
+    burn();
+  });
+
+  quickText.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') btnQuick.click();
+  });
+
+  cmdInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      var v = cmdInput.value;
+      cmdInput.value = '';
+      runCommand(v);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      burn();
+    }
+  });
+
+  brightEl.addEventListener('input', function () {
+    state.brightness = parseInt(brightEl.value, 10) / 100;
+    brightVal.textContent = brightEl.value + '%';
+  });
+
+  speedEl.addEventListener('input', function () {
+    state.speed = parseInt(speedEl.value, 10);
+    speedVal.textContent = speedEl.value;
+  });
+
+  scrollToggle.addEventListener('change', function () {
+    state.scroll = scrollToggle.checked;
+    state.offset = 0;
+    log('滚动字幕 ' + (state.scroll ? '已开启' : '已关闭'), 'dim');
+  });
+
+  document.getElementById('shapeSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    Array.prototype.forEach.call(this.children, function (el) { el.classList.remove('active'); });
+    b.classList.add('active');
+    state.shape = b.dataset.shape;
+  });
+
+  document.getElementById('btnClearLog').addEventListener('click', function () {
+    logEl.innerHTML = '';
+    log('控制台已清空', 'dim');
+  });
+
+  document.getElementById('history').addEventListener('click', function (e) {
+    var li = e.target.closest('li');
+    if (!li || li.classList.contains('empty') || state.burning) return;
+    var text = li.dataset.text;
+    codeEl.value = replacePrintString(codeEl.value, text);
+    burn();
+  });
+
+  document.getElementById('restoreCode').addEventListener('click', function () {
+    codeEl.value = [
+      '// SparkLink SL-DevKit V1 · LED 点阵示例',
+      '// 修改下面 matrix.print("...") 引号里的文字，再点「烧录 BOOT」',
+      '#include <SparkLink.h>',
+      '',
+      'Matrix matrix(64, 16);   // 64 列 × 16 行',
+      '',
+      'void setup() {',
+      '  matrix.begin();',
+      '  matrix.brightness(80);',
+      '  matrix.print("hollowold");   // ← 改这里',
+      '}',
+      '',
+      'void loop() {',
+      '  matrix.show();',
+      '  delay(100);',
+      '}'
+    ].join('\n');
+    log('源码已恢复为示例', 'dim');
+  });
+
+  codeEl.addEventListener('input', function () {
+    var t = extractText(codeEl.value);
+    if (t !== null && t !== state.text) {
+      charTag.textContent = t.length + ' 字符 / ' + textWidth(t) + ' 列 · 待烧录';
+    }
+  });
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { fit(); }).observe(canvas);
+  } else {
+    window.addEventListener('resize', fit);
+  }
+
+  /* =========================================================
+   * 15. 启动
+   * ======================================================= */
+  fit();
+  requestAnimationFrame(loop);
+
+  log('SparkLink 串口监视器已连接 · 115200 8N1', 'dim');
+  log('板卡：SL-DevKit V1  /  点阵 64×16  /  固件 v1.0.2', 'dim');
+  log('提示：输入 help 查看命令，Ctrl+Enter 快捷烧录', 'dim');
+
+  bootSequence();
+
+  // 支持 ?demo=1：进入后自动演示一次完整烧录（用于截图/录制）
+  if (/[?&]demo=1/.test(location.search)) {
+    setTimeout(function () {
+      if (!state.burning) burn();
+    }, 1500);
+  }
+})();
+</script>
+</body>
+</html>
