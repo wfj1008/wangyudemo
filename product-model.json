@@ -1,0 +1,26 @@
+{
+  "service_capabilities": [
+    {
+      "service_id": "Terminal",
+      "service_type": "Terminal",
+      "description": "宠物窝环境监测服务（温度、湿度）",
+      "properties": [
+        {
+          "property_name": "temp",
+          "data_type": "string",
+          "required": false,
+          "access": "可读,可写",
+          "description": "温度，单位 ℃"
+        },
+        {
+          "property_name": "hum",
+          "data_type": "string",
+          "required": false,
+          "access": "可读,可写",
+          "description": "湿度，单位 %RH"
+        }
+      ],
+      "commands": []
+    }
+  ]
+}
